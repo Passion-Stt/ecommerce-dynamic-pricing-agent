@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: edpa-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+
+  app:
+    build: .
+    container_name: edpa-app
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./config:/app/config
+      - ./data:/app/data
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - CONFIG_PATH=/app/config/config.yaml
+    depends_on:
+      - redis
+    command: uvicorn src.web.api:app --host 0.0.0.0 --port 8000
+
+  worker:
+    build: .
+    container_name: edpa-worker
+    volumes:
+      - ./config:/app/config
+      - ./data:/app/data
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - CONFIG_PATH=/app/config/config.yaml
+    depends_on:
+      - redis
+    command: python -m src.main
+
+volumes:
+  redis_data:

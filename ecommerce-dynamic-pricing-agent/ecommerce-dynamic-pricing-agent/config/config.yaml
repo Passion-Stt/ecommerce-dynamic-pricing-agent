@@ -1,0 +1,99 @@
+# E-Commerce Dynamic Pricing Agent 主配置文件
+
+app:
+  name: "EDPA"
+  version: "1.0.0"
+  log_level: "INFO"
+
+redis:
+  host: "localhost"
+  port: 6379
+  db: 0
+  password: null
+  stream_key: "edpa:pipeline"
+  consumer_group: "edpa_workers"
+
+crawler:
+  platforms:
+    - name: "taobao"
+      base_url: "https://detail.tmall.com/item.htm"
+      interval_min: 5
+    - name: "jd"
+      base_url: "https://item.jd.com"
+      interval_min: 5
+    - name: "tmall"
+      base_url: "https://detail.tmall.com"
+      interval_min: 5
+  proxy_pool:
+    enabled: false
+    api_url: "http://proxy-provider.com/get"
+    refresh_interval: 180
+  anti_detection:
+    user_agent_rotation: true
+    viewport_randomization: true
+    webdriver_mask: true
+    captcha_solver: null  # 可配置打码平台接口
+  concurrency:
+    max_contexts: 8
+    max_pages_per_context: 2
+    requests_per_minute: 50
+
+insight:
+  bert:
+    model_name: "uer/chinese_roberta_L-4_H-512"  # 轻量级中文 BERT
+    max_length: 128
+    batch_size: 32
+    device: "cpu"  # 可改为 cuda
+  lda:
+    n_topics: 8
+    max_iter: 20
+    random_state: 42
+  topic_mapping:
+    quality: ["质量", "做工", "材质", "耐用", "质感"]
+    logistics: ["物流", "快递", "发货", "包装", "配送"]
+    service: ["客服", "售后", "退换", "保修", "态度"]
+    price: ["便宜", "划算", "性价比", "不值", "降价", "贵"]
+
+strategy:
+  pricing:
+    price_floor_ratio: 1.05      # 保本价上浮 5% 作为绝对底线
+    max_adjustment_ratio: 0.20   # 单次最大调价幅度 ±20%
+    target_margin: 0.30          # 目标毛利率 30%
+    elasticity_threshold: -1.5     # 价格弹性阈值
+  optimization:
+    solver: "PULP_CBC_CMD"
+    time_limit: 30
+    price_grids: [99, 129, 149, 179, 199, 229, 259, 299, 349, 399]
+  inventory:
+    high_pressure_days: 60
+    shortage_risk_days: 20
+
+executor:
+  report:
+    output_dir: "./data/reports"
+    formats: ["html", "xlsx"]
+    daily_schedule: "08:00"
+  notification:
+    email:
+      enabled: false
+      smtp_host: "smtp.qq.com"
+      smtp_port: 465
+      sender: "your_email@qq.com"
+      password: "your_auth_code"
+      receivers: ["manager@company.com"]
+    webhook:
+      enabled: false
+      url: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send"
+      key: "your_wechat_key"
+
+monitor:
+  sku_registry:
+    - sku_id: "DEMO_001"
+      platform: "tmall"
+      target_url: "https://detail.tmall.com/item.htm?id=123456"
+      our_cost: 180.0
+      our_current_price: 299.0
+      inventory_qty: 5000
+      avg_daily_sales: 120
+      category: "运动鞋"
+      brand: "DemoBrand"
